@@ -89,12 +89,13 @@ pub struct SourceRange {
     pub end_column: usize,
 }
 
-/// A `#[shallguard::verifies]` attribute on a real, enabled test function.
+/// A `#[shallguard::verifies]` attribute on a real, enabled test function, or
+/// a `// shallguard:verifies` comment above a script test.
 pub struct VerificationAnchor {
     pub file: PathBuf,
     /// 1-based line.
     pub line: usize,
-    /// The test function's name.
+    /// The test function's name, or the title of a script test.
     pub test_fn: String,
     /// Inline module path inside the source file.
     pub inline_modules: Vec<String>,
@@ -147,6 +148,9 @@ pub fn scan(root: &Path, roots: &[&str]) -> Result<Anchors> {
         invalid: Vec::new(),
     };
 
+    #[cfg(feature = "typescript")]
+    let mut script_tests = script::ScriptTests::default();
+
     for file in files {
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
@@ -157,12 +161,14 @@ pub fn scan(root: &Path, roots: &[&str]) -> Result<Anchors> {
 
         #[cfg(feature = "typescript")]
         if is_script(&file) {
-            script::scan_script(&rel, &text, &mut anchors);
+            script::scan_script(&rel, &text, &mut anchors, &mut script_tests);
             continue;
         }
 
         let ast = syn::parse_file(&text).with_context(|| format!("parsing {}", file.display()))?;
         walk_items(&ast.items, &rel, &[], &id_re, &mut anchors);
+        #[cfg(feature = "typescript")]
+        script_tests.add_rust(&ast);
 
         let mut macro_visitor = MacroVisitor {
             file: &rel,
@@ -172,6 +178,9 @@ pub fn scan(root: &Path, roots: &[&str]) -> Result<Anchors> {
         };
         macro_visitor.visit_file(&ast);
     }
+
+    #[cfg(feature = "typescript")]
+    script_tests.finish(&mut anchors);
 
     // References are anchor-derived: every ID an anchor cites, with the
     // anchor's location. Comments and other free text never count.

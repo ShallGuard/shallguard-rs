@@ -11,7 +11,8 @@ The library has three parts:
   through the syntax tree, in the same way as `syn::visit::Visit` does for
   Rust.
 - **Anchors.** `Script::anchors` finds each comment
-  `// shallguard:enforces REQ-X-001` and the code that it owns. It also reports
+  `// shallguard:enforces REQ-X-001` and the code that it owns. It also finds
+  each comment `// shallguard:verifies REQ-X-001` and its test. It also reports
   each invalid anchor.
 - **Compiler.** With the feature `compile`, `compile::check` checks the types
   of a project, and `compile::emit` also writes the JavaScript files.
@@ -43,8 +44,7 @@ assert_eq!(functions.0, ["start"]);
 
 ## Limits
 
-- Only enforcement anchors exist for these languages. Anchor the Rust test
-  that runs a script test.
+- The library finds a test from its syntax. It does not start the test.
 - The compiler keeps each syntax tree in memory until the program ends. Use
   the library in a program that runs once, or parse each file only once.
 - The package needs Rust 1.100.

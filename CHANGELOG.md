@@ -5,9 +5,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Added enforcement anchors for TypeScript and JavaScript. Write
-  `// shallguard:enforces REQ-X-001` above a declaration or in a block. The
-  commands `impact` and `coverage` do not analyze these languages yet.
+- Added anchors for TypeScript and JavaScript. Write
+  `// shallguard:enforces REQ-X-001` above a declaration or in a block. Write
+  `// shallguard:verifies REQ-X-001` above a test. The commands `impact`,
+  `coverage`, and `test-index` do not analyze these languages yet.
 - Added the optional field `scan_roots` to a document entry in
   `shallguard.toml`. It names more directories with anchors.
 - `cargo shallguard check` now verifies each cited path of a TypeScript or

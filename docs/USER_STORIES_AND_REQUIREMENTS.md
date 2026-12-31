@@ -456,7 +456,7 @@ language model provider.
   `src/requirement_format.rs` (`lint_block`) · *Verified:* [test] ✅
   `src/requirement_format.rs` (`rejects_missing_segments_and_evidence_status`)
 
-- **REQ-SPEC-003** — Automated evidence SHALL cite a concrete Rust test file
+- **REQ-SPEC-003** — Automated evidence SHALL cite a concrete test file
   and SHOULD cite its test function; when a function is named, deterministic
   checking SHALL bind the claim to that exact path and function. *Enforced:*
   `src/docs.rs` (`Evidence`, `parse_chunk`), `src/check.rs` (`analyze`) ·
@@ -708,8 +708,8 @@ or constant tests
 
 ### US-TS-002: Trace Requirements to TypeScript and JavaScript
 
-**Status:** Implemented for enforcement anchors. The commands `impact` and
-`coverage` do not analyze these languages.
+**Status:** Implemented. The commands `impact`, `coverage` and `test-index` do
+not analyze these languages.
 
 **As a** maintainer of a Rust application with a web interface  
 **I want** to anchor a requirement on the script that makes it true  
@@ -753,6 +753,24 @@ or constant tests
   `src/lib.rs` (`scan_roots`) ·
   *Verified:* [test] `cli:tests/scripts.rs`
   (`additional_scan_roots_are_explicit_and_checked`)
+
+- **REQ-TS-009** — In a TypeScript or JavaScript file, a line comment
+  `// shallguard:verifies REQ-<AREA>-<NNN>` above a call of a test runner, such as
+  `test("title", callback)`, SHALL be a verification anchor for each ID in its
+  list, and evidence SHALL cite the file and the title. A call that is
+  skipped, has no callback, has a computed title, or is in a skipped group SHALL
+  be an invalid anchor. *Enforced:* `ts:src/anchor.rs` (`anchors`),
+  `src/scan_script.rs` (`scan_script`) · *Verified:* [test]
+  `ts:tests/anchors.rs` (`a_test_call_verifies_requirements`,
+  `a_test_that_does_not_run_is_not_evidence`), `cli:tests/scripts.rs`
+  (`a_script_test_verifies_a_requirement`)
+
+- **REQ-TS-010** — The comment `// shallguard:verifies` above a function at the top
+  level of a TypeScript or JavaScript file SHALL be a verification anchor only
+  if an enabled Rust test contains the name of the function as a string. In all
+  other cases the check SHALL fail. *Enforced:* `ts:src/anchor.rs` (`anchors`),
+  `src/scan_script.rs` (`finish`) · *Verified:* [test] `cli:tests/scripts.rs`
+  (`a_script_function_needs_a_rust_test_that_names_it`)
 
 - **REQ-TRACE-020** — The checker SHALL warn about an implemented requirement
   whose enforcement segment names no source path that the checker reads and no

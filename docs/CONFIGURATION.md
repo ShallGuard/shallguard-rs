@@ -61,7 +61,7 @@ directories below every source root and every prefix.
 
 ## Anchors in TypeScript and JavaScript
 
-ShallGuard also reads the enforcement anchors in TypeScript and JavaScript
+ShallGuard also reads the anchors in TypeScript and JavaScript
 files. These files are often in a directory that ShallGuard does not scan. Add
 the directory to the field `scan_roots` of the document. The path is relative to
 the repository root:
@@ -73,8 +73,8 @@ source_root = "."
 scan_roots = ["web"]
 ```
 
-An anchor is a line comment. Put it alone on the line above a declaration, or in
-the block that makes the requirement true:
+An enforcement anchor is a line comment. Put it alone on the line above a
+declaration, or in the block that makes the requirement true:
 
 ```typescript
 // shallguard:enforces REQ-UI-004
@@ -87,9 +87,39 @@ function changeView(view: MapView): void {
 ```
 
 In the document, cite the file in the enforcement segment, for example
-`` `web/navigation.ts` (`changeView`) ``. The check fails for an invalid anchor. A
-script cannot carry a verification anchor. Anchor the Rust test that runs the
-script test.
+`` `web/navigation.ts` (`changeView`) ``. The check fails for an invalid anchor.
+
+A verification anchor marks a test. Put it above a call of the test runner:
+
+```typescript
+// shallguard:verifies REQ-UI-004
+test("restores the filter", () => {
+  // assertions
+});
+```
+
+In the document, cite the file and the title:
+
+```markdown
+*Verified:* [test] `web/navigation.test.ts` (`restores the filter`)
+```
+
+- ShallGuard knows the calls `test`, `it`, `specify`, and `Deno.test`.
+- The title must be a plain string without backticks.
+- A skipped test, a test in a skipped group, and a test without a function are
+  not evidence. The check fails for an anchor on such a test.
+- ShallGuard does not start the test runner. Start it in your CI.
+
+Some projects start a script function from a Rust test. Put the anchor above
+the function. An enabled Rust test must contain the name of the function in a
+string, for example `run("testHistory")`. In all other cases the check fails:
+
+```typescript
+// shallguard:verifies REQ-UI-004
+function testHistory(): void {
+  // assertions
+}
+```
 
 ShallGuard does not enter the directories `target` and `node_modules`.
 

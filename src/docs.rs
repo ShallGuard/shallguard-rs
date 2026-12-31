@@ -157,7 +157,7 @@ fn parse_chunk(
         enforced_words.contains("not implemented") || enforced_words.contains("by design");
 
     // Evidence citations: file spans in the Verified segment, each
-    // optionally followed by identifier spans naming test functions.
+    // optionally followed by spans naming test functions or script tests.
     let mut evidence: Vec<Evidence> = Vec::new();
     for caps in span_re.captures_iter(verified_text) {
         let raw = &caps[1];
@@ -166,14 +166,17 @@ fn parse_chunk(
                 file,
                 test_fn: None,
             });
-        } else if is_identifier(raw) {
+        } else if is_identifier(raw) || evidence.last().is_some_and(|last| is_script(&last.file)) {
+            // The title of a script test is free text. It can contain a line
+            // break of the document.
+            let raw = normalize_requirement_text(raw);
             match evidence.last_mut() {
-                Some(last) if last.test_fn.is_none() => last.test_fn = Some(raw.to_string()),
+                Some(last) if last.test_fn.is_none() => last.test_fn = Some(raw),
                 Some(last) => {
                     let file = last.file.clone();
                     evidence.push(Evidence {
                         file,
-                        test_fn: Some(raw.to_string()),
+                        test_fn: Some(raw),
                     });
                 }
                 // Identifier before any file span: not attributable.

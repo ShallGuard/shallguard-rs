@@ -144,3 +144,81 @@ fn an_enforcement_segment_without_a_code_path_gives_a_warning() {
         assert_eq!(output.contains(warning), warns, "{enforced}: {output}");
     }
 }
+
+/// Changes the evidence of the fixture from the Rust test to `evidence`.
+fn cite(root: &Path, evidence: &str) {
+    let path = root.join("docs/requirements.md");
+    let text = fs::read_to_string(&path).expect("read the document");
+    let (start, _) = text.split_once("[test]").expect("BUG: no evidence");
+    fs::write(path, format!("{start}[test] {evidence}\n")).expect("write the document");
+}
+
+#[shallguard::verifies("REQ-TS-009")]
+#[test]
+fn a_script_test_verifies_a_requirement() {
+    let dir = fixture("`web/app.ts` (`show`)", WEB);
+    let root = dir.path();
+    fs::remove_file(root.join("tests/ui.rs")).expect("remove the Rust test");
+    let test = "// shallguard:verifies REQ-UI-001\ntest('shows the map', () => {});\n";
+    write(root, "web/app.test.js", test);
+    // The formatter can put a line break in the title.
+    cite(root, "`web/app.test.js` (`shows the\n  map`)");
+    let (passed, output) = check(root);
+    assert!(passed, "{output}");
+    assert!(!output.contains("warnings"), "{output}");
+
+    cite(root, "`web/app.test.js` (`shows another map`)");
+    fails(root, "does not resolve to a verification anchor");
+    cite(root, "`web/app.test.js` (`shows the map`)");
+    write(
+        root,
+        "web/app.test.js",
+        &test.replace("test(", "test.skip("),
+    );
+    fails(root, "a skipped test is not evidence");
+    write(
+        root,
+        "web/app.test.js",
+        "test('shows the map', () => {});\n",
+    );
+    fails(root, "no test anchor verifies it");
+}
+
+#[shallguard::verifies("REQ-TS-010")]
+#[test]
+fn a_script_function_needs_a_rust_test_that_names_it() {
+    let dir = fixture("`web/app.ts` (`show`)", WEB);
+    let root = dir.path();
+    write(
+        root,
+        "tests/ui.ts",
+        "// shallguard:verifies REQ-UI-001\nfunction testMap(): void {}\n",
+    );
+    cite(root, "`tests/ui.ts` (`testMap`)");
+    for (rust, runs) in [
+        ("#[test]\nfn shows() { run(\"testMap\"); }", true),
+        (
+            "#[test]\nfn shows() { assert!(run(\"testMap\").is_ok()); }",
+            true,
+        ),
+        (
+            "mod nested { #[tokio::test] async fn shows() { run(\"testMap\"); } }",
+            true,
+        ),
+        ("#[test]\nfn shows() { run(\"testOther\"); }", false),
+        ("#[test]\nfn shows() { /* run(\"testMap\") */ }", false),
+        (
+            "#[test]\n#[ignore]\nfn shows() { run(\"testMap\"); }",
+            false,
+        ),
+        ("fn shows() { run(\"testMap\"); }", false),
+    ] {
+        write(root, "tests/ui.rs", rust);
+        if runs {
+            let (passed, output) = check(root);
+            assert!(passed, "{rust}: {output}");
+        } else {
+            fails(root, "no enabled Rust test names the function");
+        }
+    }
+}
