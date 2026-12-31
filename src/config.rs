@@ -38,6 +38,9 @@ pub struct RepositoryConfig {
 pub struct DocumentConfig {
     pub path: PathBuf,
     pub source_root: PathBuf,
+    /// Directories with anchors in addition to `src` and `tests`.
+    #[serde(default)]
+    pub scan_roots: Vec<PathBuf>,
 }
 
 /// Display and traceability-ratchet policy for one requirement area.
@@ -94,6 +97,7 @@ impl RepositoryConfig {
                         .map(|(prefix, root)| (prefix.clone(), normalize(root)))
                         .collect(),
                 )
+                .with_scan_roots(document.scan_roots.iter().map(|root| normalize(root)))
             })
             .collect()
     }
@@ -193,6 +197,13 @@ impl RepositoryConfig {
                 );
             }
             source_roots.insert(document.source_root.clone());
+            for scan_root in &document.scan_roots {
+                shallguard::enforces_here!("REQ-TS-008");
+                validate_relative_path("documents.scan_roots", scan_root, false)?;
+                if !root.join(scan_root).is_dir() {
+                    bail!("scan root does not exist: {}", scan_root.display());
+                }
+            }
         }
         for (prefix, source_root) in &self.prefixes {
             if !valid_prefix(prefix) {

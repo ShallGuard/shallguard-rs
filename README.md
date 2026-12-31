@@ -569,8 +569,7 @@ Run these commands before you submit a change:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
-cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
-cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked
+cargo +1.100.0 check --workspace --all-targets --all-features --locked
 cargo shallguard-dev fmt --check
 cargo shallguard-dev check
 ```

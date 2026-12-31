@@ -62,8 +62,7 @@ cargo build --workspace
 cargo test --workspace --all-features
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
-cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked
+cargo +1.100.0 check --workspace --all-targets --all-features --locked
 cargo shallguard-dev fmt --check
 cargo shallguard-dev check
 ```

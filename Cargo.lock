@@ -513,6 +513,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "shallguard-macros",
+ "shallguard-ts",
  "syn 2.0.119",
  "tempfile",
  "thiserror",

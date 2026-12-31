@@ -81,7 +81,11 @@ impl Script {
         positions
     }
 
-    fn position_at(&self, offset: u32) -> Position {
+    pub(crate) fn text(&self) -> &'static str {
+        self.0.get().text()
+    }
+
+    pub(crate) fn position_at(&self, offset: u32) -> Position {
         let (line, column) = get_ecma_line_and_utf16_character_of_position(&*self.0, offset);
         let column = usize::try_from(i64::from(column)).expect("BUG: negative column");
         Position {

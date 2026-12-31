@@ -674,7 +674,7 @@ or constant tests
 
 ### US-TS-001: Read TypeScript and JavaScript without Node.js
 
-**Status:** Implemented as a library. The checker does not use it yet.
+**Status:** Implemented
 
 **As a** developer of a ShallGuard tool  
 **I want** to walk the syntax of TypeScript and JavaScript files from Rust  
@@ -705,6 +705,61 @@ or constant tests
   `emit`) · *Verified:* [test] `ts:tests/compile.rs`
   (`writes_javascript_for_correct_types`,
   `rejects_incorrect_types_and_writes_nothing`)
+
+### US-TS-002: Trace Requirements to TypeScript and JavaScript
+
+**Status:** Implemented for enforcement anchors. The commands `impact` and
+`coverage` do not analyze these languages.
+
+**As a** maintainer of a Rust application with a web interface  
+**I want** to anchor a requirement on the script that makes it true  
+**So that** the check does not depend on a Rust item that only embeds the script
+
+**System Requirements:**
+
+- **REQ-TS-005** — In a TypeScript or JavaScript file, a line comment
+  `// shallguard:enforces REQ-<AREA>-<NNN>` that is alone on its line SHALL be an
+  enforcement anchor for each ID in its comma-separated list. Before a
+  declaration it SHALL own the declaration; in other places it SHALL own the
+  smallest block that contains it, or the next statement at the top level of
+  the file. The same text in a string, a template, a regular expression, or JSX
+  text SHALL NOT be an anchor. *Enforced:* `ts:src/anchor.rs` (`anchors`) ·
+  *Verified:* [test] `ts:tests/anchors.rs` (`an_anchor_owns_the_declaration_below_it`,
+  `an_anchor_in_a_block_owns_the_smallest_block`,
+  `text_that_looks_like_an_anchor_is_not_one`)
+
+- **REQ-TS-006** — The check SHALL fail for a comment in a TypeScript or
+  JavaScript file that starts with `shallguard:` and is not a valid anchor, and
+  for a file that contains such a comment and has a syntax error.
+  *Enforced:* `ts:src/anchor.rs` (`anchors`), `src/scan_script.rs` (`scan_script`),
+  `src/check.rs` (`analyze`) ·
+  *Verified:* [test] `ts:tests/anchors.rs`
+  (`invalid_anchors_give_the_line_and_the_reason`), `cli:tests/scripts.rs`
+  (`an_invalid_script_anchor_fails_the_check`)
+
+- **REQ-TS-007** — `cargo shallguard check` SHALL read the anchors of the
+  TypeScript and JavaScript files in the source directories of each document,
+  and a requirement SHALL be able to cite such a file as its enforcement site.
+  A cited script that does not exist or has no anchor with the ID of the
+  requirement SHALL NOT pass the check. *Enforced:* `src/scan_script.rs`
+  (`scan_script`), `src/docs.rs` (`resolve_path_span`) ·
+  *Verified:* [test] `cli:tests/scripts.rs` (`a_script_enforces_a_requirement`),
+  `src/docs.rs` (`resolves_scripts_in_any_directory_and_rust_in_scan_roots`)
+
+- **REQ-TS-008** — A document entry in `shallguard.toml` MAY list more source
+  directories in `scan_roots`. The checker SHALL scan them in addition to the
+  directories `src` and `tests`, and SHALL reject a directory that does not
+  exist or is outside the repository. *Enforced:* `src/config.rs` (`validate`),
+  `src/lib.rs` (`scan_roots`) ·
+  *Verified:* [test] `cli:tests/scripts.rs`
+  (`additional_scan_roots_are_explicit_and_checked`)
+
+- **REQ-TRACE-020** — The checker SHALL warn about an implemented requirement
+  whose enforcement segment names no source path that the checker reads and no
+  other existing file. A Rust file outside of the scanned directories SHALL NOT
+  prevent the warning. *Enforced:* `src/check.rs` (`analyze`) ·
+  *Verified:* [test] `cli:tests/scripts.rs`
+  (`an_enforcement_segment_without_a_code_path_gives_a_warning`)
 
 ## Baseline and Ratchet User Stories
 

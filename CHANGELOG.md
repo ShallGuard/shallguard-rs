@@ -5,10 +5,20 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added enforcement anchors for TypeScript and JavaScript. Write
+  `// shallguard:enforces REQ-X-001` above a declaration or in a block. The
+  commands `impact` and `coverage` do not analyze these languages yet.
+- Added the optional field `scan_roots` to a document entry in
+  `shallguard.toml`. It names more directories with anchors.
+- `cargo shallguard check` now verifies each cited path of a TypeScript or
+  JavaScript file. Earlier versions ignored these paths. A check that passed
+  before can fail now.
+- `cargo shallguard check` now warns about an implemented requirement whose
+  enforcement segment names no path that the check can verify.
 - Added the library `shallguard-ts`. It parses and walks TypeScript
-  and JavaScript files. With the feature `compile` it also checks the types
-  and writes JavaScript. It needs Rust 1.100 and no Node.js. The command
-  `cargo shallguard` does not read these languages yet.
+  and JavaScript files and finds their anchors. With the feature `compile` it
+  also checks the types and writes JavaScript. It needs no Node.js.
+- All packages now need Rust 1.100. The earlier minimum was Rust 1.89.
 
 ## [0.1.2] - 2026-09-10
 

@@ -5,11 +5,14 @@ This library reads TypeScript and JavaScript source code for
 Node.js and no installed compiler. The parser and the type checker are the
 Rust crates of [tsrs](https://github.com/oxc-project/tsrs).
 
-The library has two parts:
+The library has three parts:
 
 - **Syntax walk.** `Script::parse` reads one file. The trait `Visit` goes
   through the syntax tree, in the same way as `syn::visit::Visit` does for
   Rust.
+- **Anchors.** `Script::anchors` finds each comment
+  `// shallguard:enforces REQ-X-001` and the code that it owns. It also reports
+  each invalid anchor.
 - **Compiler.** With the feature `compile`, `compile::check` checks the types
   of a project, and `compile::emit` also writes the JavaScript files.
 
@@ -40,9 +43,8 @@ assert_eq!(functions.0, ["start"]);
 
 ## Limits
 
-- The library does not find requirement anchors yet. The anchor syntax for
-  these languages is an [open decision](https://github.com/shallguard/spec/discussions/2)
-  of the specification.
+- Only enforcement anchors exist for these languages. Anchor the Rust test
+  that runs a script test.
 - The compiler keeps each syntax tree in memory until the program ends. Use
   the library in a program that runs once, or parse each file only once.
-- The package needs Rust 1.100. The other ShallGuard packages need Rust 1.89.
+- The package needs Rust 1.100.

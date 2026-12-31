@@ -59,13 +59,49 @@ owns the document, for example `crates/router`. A prefix can point at
 another crate directory. ShallGuard scans the `src/` and `tests/`
 directories below every source root and every prefix.
 
+## Anchors in TypeScript and JavaScript
+
+ShallGuard also reads the enforcement anchors in TypeScript and JavaScript
+files. These files are often in a directory that ShallGuard does not scan. Add
+the directory to the field `scan_roots` of the document. The path is relative to
+the repository root:
+
+```toml
+[[documents]]
+path = "docs/USER_STORIES_AND_REQUIREMENTS.md"
+source_root = "."
+scan_roots = ["web"]
+```
+
+An anchor is a line comment. Put it alone on the line above a declaration, or in
+the block that makes the requirement true:
+
+```typescript
+// shallguard:enforces REQ-UI-004
+function changeView(view: MapView): void {
+  if (view === "flows") {
+    // shallguard:enforces REQ-MAP-019, REQ-MAP-020
+    restoreFilter();
+  }
+}
+```
+
+In the document, cite the file in the enforcement segment, for example
+`` `web/navigation.ts` (`changeView`) ``. The check fails for an invalid anchor. A
+script cannot carry a verification anchor. Anchor the Rust test that runs the
+script test.
+
+ShallGuard does not enter the directories `target` and `node_modules`.
+
+## Configuration errors
+
 The configuration loader rejects these errors:
 
 - an unknown field,
 - an unsupported schema number,
 - an absolute path, or a path that goes to a parent directory,
 - a document that appears twice,
-- a document or a source root that does not exist,
+- a document, a source root, or a scan root that does not exist,
 - an invalid area identifier,
 - an unsupported review provider name.
 
