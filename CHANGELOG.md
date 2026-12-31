@@ -5,6 +5,17 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+This release contains `shallguard` 0.2.0, `cargo-shallguard` 0.2.0,
+`shallguard-macros` 0.1.1, and the new library `shallguard-ts` 0.1.0.
+
+- Fixed `#[shallguard::verifies]` for a test attribute whose name ends in
+  `test`, such as `#[my_harness::container_test]`. Release 0.1.2 announced this
+  correction (#27), but its macro package was not published. The scanner
+  already accepted these attributes.
+- `cargo shallguard install-skill` now also writes the file `typescript.md`
+  for TypeScript and JavaScript.
 - Added anchors for TypeScript and JavaScript. Write
   `// shallguard:enforces REQ-X-001` above a declaration or in a block. Write
   `// shallguard:verifies REQ-X-001` above a test. The commands `impact`,

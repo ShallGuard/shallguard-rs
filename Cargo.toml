@@ -1,6 +1,6 @@
 [package]
 name = "shallguard"
-version = "0.1.2"
+version = "0.2.0"
 authors = ["Tomas Siegl <tomas.siegl@gmail.com>"]
 edition = "2024"
 rust-version = "1.100"
@@ -39,7 +39,7 @@ typescript = ["dep:shallguard-ts"]
 
 [dependencies]
 anyhow = "1.0"
-shallguard-macros = { path = "shallguard-macros", version = "0.1.0" }
+shallguard-macros = { path = "shallguard-macros", version = "0.1.1" }
 shallguard-ts = { path = "shallguard-ts", version = "0.1.0", optional = true }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"

@@ -22,8 +22,8 @@ fn embedded_skill_is_the_repository_skill() {
         .join("docs/skill");
     assert_eq!(
         SKILL_FILES.map(|(name, _)| name),
-        ["SKILL.md", "rust.md"],
-        "the skill embeds the generic file and the Rust file"
+        ["SKILL.md", "rust.md", "typescript.md"],
+        "the skill embeds the generic file and the language files"
     );
     for (name, content) in SKILL_FILES {
         let path = skill_dir.join(name);
@@ -51,10 +51,12 @@ fn embedded_skill_is_the_repository_skill() {
         front_matter_value(skill, "spec").is_some(),
         "docs/skill/SKILL.md must name the shared skill version under metadata.spec"
     );
-    assert!(
-        skill.contains("`rust.md`"),
-        "the generic skill sends the agent to the language file"
-    );
+    for (name, _) in &SKILL_FILES[1..] {
+        assert!(
+            skill.contains(&format!("`{name}`")),
+            "the generic skill sends the agent to {name}"
+        );
+    }
 
     assert_eq!(front_matter_value("no front matter", "version"), None);
     assert_eq!(
