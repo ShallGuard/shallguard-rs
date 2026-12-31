@@ -6,16 +6,20 @@ each technical term.
 
 ## Architecture
 
-The repository is a Rust workspace with three packages:
+The repository is a Rust workspace with four packages:
 
 - the `shallguard` library at the root,
 - the `cargo-shallguard` executable package,
-- the internal `shallguard-macros` procedural-macro package.
+- the internal `shallguard-macros` procedural-macro package,
+- the `shallguard-ts` library.
 
 Each package has one role:
 
 - The library parses the requirement Markdown and the Rust syntax. It
   produces typed reports and versioned artifacts.
+- The TypeScript library parses and walks TypeScript and JavaScript files. It
+  can also check the types and write JavaScript. The other packages do not
+  use it, so they do not contain a TypeScript compiler.
 - The executable finds the Cargo workspace from which you run it. It turns
   the library results into terminal output and files.
 - The library exports the anchor macros under its public `shallguard::`
@@ -34,15 +38,17 @@ Run these commands to validate the repository:
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo +1.89.0 check --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
+cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked
 cargo shallguard-dev fmt --check
 cargo shallguard-dev check
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps
 cargo package --locked -p shallguard-macros
 cargo package --locked --list -p shallguard
 cargo package --locked --list -p cargo-shallguard
+cargo package --locked --list -p shallguard-ts
 ```
 
 The package verification of `shallguard` and `cargo-shallguard` needs their
@@ -71,3 +77,4 @@ version, and a content digest.
 
 The packages use the MIT license. Their manifests permit publication only to
 crates.io. Rust 1.89 is the tested minimum supported Rust version.
+`shallguard-ts` needs Rust 1.100.
