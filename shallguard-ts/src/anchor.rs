@@ -5,13 +5,24 @@ use std::ops::Range;
 use tsrs_ast::Kind;
 use tsrs_scanner::skip_trivia;
 
+use crate::test_site::{Test, runner_call, test_call};
 use crate::{Node, Position, Script, Visit, visit_children};
 
 const MARK: &str = "shallguard:";
 
-/// A comment that marks where a script enforces requirements.
+/// What the marked code does for the requirements.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Claim {
+    /// The code makes the requirements true.
+    Enforces,
+    /// The test verifies the requirements.
+    Verifies(Test),
+}
+
+/// A comment that links code to requirements.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Anchor {
+    pub claim: Claim,
     /// The first line is 1.
     pub line: usize,
     /// The requirement IDs in the order of the comment.
@@ -32,7 +43,7 @@ pub struct InvalidAnchor {
 
 impl Script {
     /// Reads each comment that starts with `shallguard:`, in source order.
-    #[shallguard_macros::enforces("REQ-TS-005", "REQ-TS-006")]
+    #[shallguard_macros::enforces("REQ-TS-005", "REQ-TS-006", "REQ-TS-009", "REQ-TS-010")]
     pub fn anchors(&self) -> Vec<Result<Anchor, InvalidAnchor>> {
         let text = self.text();
         if !text.contains(MARK) {
@@ -43,19 +54,21 @@ impl Script {
             parents: Vec::new(),
             literals: Vec::new(),
             owners: Vec::new(),
+            tests: Vec::new(),
+            disabled_suites: 0,
         };
         syntax.visit_node(self.root());
         syntax.literals.sort_by_key(|range| range.start);
         comments(text, &syntax.literals)
             .into_iter()
-            .filter_map(|comment| self.anchor(comment, &syntax.owners))
+            .filter_map(|comment| self.anchor(comment, &syntax))
             .collect()
     }
 
     fn anchor(
         &self,
         comment: Range<usize>,
-        owners: &[Owner],
+        syntax: &Syntax,
     ) -> Option<Result<Anchor, InvalidAnchor>> {
         let text = self.text();
         let code = &text[comment.clone()];
@@ -80,8 +93,8 @@ impl Script {
         let Some(body) = line_comment else {
             return invalid("write an anchor as a line comment: // shallguard:enforces REQ-X-001");
         };
-        let ids = match ids(&body[MARK.len()..]) {
-            Ok(ids) => ids,
+        let (verifies, ids) = match claim(&body[MARK.len()..]) {
+            Ok(claim) => claim,
             Err(message) => return invalid(&message),
         };
         let line_start = text[..comment.start].rfind('\n').map_or(0, |at| at + 1);
@@ -89,10 +102,28 @@ impl Script {
             return invalid("put the anchor alone on the line above the code");
         }
         let next = skip_trivia(text, offset(comment.end)) as usize;
-        let Some(owner) = owner(owners, comment.start, next) else {
-            return invalid("the anchor has no code: put it above a declaration or in a block");
+        let (claim, owner) = if verifies {
+            match syntax.tests.iter().find(|test| test.range.start == next) {
+                Some(site) => match &site.test {
+                    Ok(test) => (Claim::Verifies(test.clone()), &site.range),
+                    Err(message) => return invalid(message),
+                },
+                None => {
+                    return invalid("put shallguard:verifies above a test call or a test function");
+                }
+            }
+        } else {
+            match owner(&syntax.owners, comment.start, next) {
+                Some(owner) => (Claim::Enforces, owner),
+                None => {
+                    return invalid(
+                        "the anchor has no code: put it above a declaration or in a block",
+                    );
+                }
+            }
         };
         Some(Ok(Anchor {
+            claim,
             line,
             ids,
             start: self.position_at(offset(owner.start)),
@@ -105,16 +136,18 @@ fn offset(at: usize) -> u32 {
     u32::try_from(at).expect("BUG: the parser accepted a file above 4 GiB")
 }
 
-/// Parses the text after `shallguard:`.
-fn ids(text: &str) -> Result<Vec<String>, String> {
-    let list = match text.split_once(char::is_whitespace) {
-        Some(("enforces", list)) => list,
-        Some(("verifies", _)) => {
-            return Err("a script cannot verify a requirement: \
-                        anchor the Rust test that runs it"
-                .to_owned());
+/// Parses the text after `shallguard:`. The first value is true for a
+/// verification anchor.
+fn claim(text: &str) -> Result<(bool, Vec<String>), String> {
+    let (verifies, list) = match text.split_once(char::is_whitespace) {
+        Some(("enforces", list)) => (false, list),
+        Some(("verifies", list)) => (true, list),
+        _ => {
+            return Err(
+                "expected shallguard:enforces or shallguard:verifies and a requirement ID"
+                    .to_owned(),
+            );
         }
-        _ => return Err("expected shallguard:enforces and a requirement ID".to_owned()),
     };
     let mut ids = Vec::new();
     for id in list.split(',').map(str::trim) {
@@ -128,7 +161,7 @@ fn ids(text: &str) -> Result<Vec<String>, String> {
         }
         ids.push(id.to_owned());
     }
-    Ok(ids)
+    Ok((verifies, ids))
 }
 
 /// Applies the same rule as the Rust anchor macros.
@@ -210,12 +243,21 @@ struct Owner {
     range: Range<usize>,
 }
 
+struct TestSite {
+    range: Range<usize>,
+    /// The message tells why the test is not evidence.
+    test: Result<Test, &'static str>,
+}
+
 struct Syntax {
     text: &'static str,
     parents: Vec<Kind>,
     /// Tokens that can contain `//` or `/*` as text.
     literals: Vec<Range<usize>>,
     owners: Vec<Owner>,
+    tests: Vec<TestSite>,
+    /// The number of skipped groups around the current node.
+    disabled_suites: usize,
 }
 
 impl Visit for Syntax {
@@ -224,14 +266,40 @@ impl Visit for Syntax {
             (node.pos().source_offset(), node.end().source_offset())
         {
             self.record(node.kind(), full_start, end as usize);
+            if let Some(test) = self.test(node) {
+                let range = skip_trivia(self.text, full_start) as usize..end as usize;
+                self.tests.push(TestSite { range, test });
+            }
         }
+        let disabled = runner_call(node).is_some_and(|call| call.disabled);
+        self.disabled_suites += usize::from(disabled);
         self.parents.push(node.kind());
         visit_children(self, node);
         self.parents.pop();
+        self.disabled_suites -= usize::from(disabled);
     }
 }
 
 impl Syntax {
+    fn top_level(&self) -> bool {
+        matches!(
+            self.parents.last(),
+            Some(Kind::SourceFile | Kind::ModuleBlock)
+        )
+    }
+
+    fn test(&self, node: Node) -> Option<Result<Test, &'static str>> {
+        let test = if node.kind() == Kind::FunctionDeclaration && self.top_level() {
+            Ok(Test::Function(node.name()?.text().to_owned()))
+        } else {
+            test_call(node)?
+        };
+        if self.disabled_suites > 0 {
+            return Some(Err("a test in a skipped group is not evidence"));
+        }
+        Some(test)
+    }
+
     fn record(&mut self, kind: Kind, full_start: u32, end: usize) {
         // The start of JSX text is text, even if it looks like a comment.
         if matches!(kind, Kind::JsxText | Kind::JsxTextAllWhiteSpaces) {
@@ -251,10 +319,7 @@ impl Syntax {
             self.literals.push(range);
             return;
         }
-        let top_level = matches!(
-            self.parents.last(),
-            Some(Kind::SourceFile | Kind::ModuleBlock)
-        );
+        let top_level = self.top_level();
         let role = match kind {
             Kind::FunctionDeclaration
             | Kind::ClassDeclaration

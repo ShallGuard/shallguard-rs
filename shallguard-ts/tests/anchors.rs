@@ -1,4 +1,4 @@
-use shallguard_ts::Script;
+use shallguard_ts::{Claim, Script, Test};
 
 /// Gives the IDs and the first and last line that each valid anchor owns.
 fn anchors(path: &str, code: &str) -> Vec<(String, usize, usize)> {
@@ -148,7 +148,6 @@ fn invalid_anchors_give_the_line_and_the_reason() {
             "// shallguard:enforces REQ-UI-001, REQ-UI-001",
             "duplicate requirement ID",
         ),
-        ("// shallguard:verifies REQ-UI-001", "anchor the Rust test"),
         ("/* shallguard:enforces REQ-UI-001 */", "line comment"),
         (
             "/**\n * shallguard:enforces REQ-UI-001\n */",
@@ -177,4 +176,82 @@ fn invalid_anchors_give_the_line_and_the_reason() {
         3,
         "no code",
     );
+}
+
+/// Gives the test that the only anchor in `code` marks.
+fn verified(code: &str) -> Test {
+    let script = Script::parse("a.ts", code).unwrap_or_else(|error| panic!("BUG: {error}"));
+    match script.anchors().pop() {
+        Some(Ok(anchor)) => match anchor.claim {
+            Claim::Verifies(test) => test,
+            Claim::Enforces => panic!("{code} is not a test"),
+        },
+        other => panic!("{code} gave {other:?}"),
+    }
+}
+
+const VERIFIES: &str = "// shallguard:verifies REQ-UI-001\n";
+
+#[shallguard_macros::verifies("REQ-TS-009")]
+#[test]
+fn a_test_call_verifies_requirements() {
+    for call in [
+        "test('keeps the filter', () => {});",
+        "it(\"keeps the filter\", async () => {});",
+        "test(`keeps  the filter`, { skip: false }, run);",
+        "await test('keeps the filter', () => {});",
+        "test.only('keeps the filter', () => {});",
+        "test.each([1, 2])('keeps the filter', (n) => {});",
+        "test.each`a\n${1}`('keeps the filter', () => {});",
+        "test.skipIf(windows)('keeps the filter', () => {});",
+        "Deno.test('keeps the filter', () => {});",
+    ] {
+        let named = Test::Named("keeps the filter".to_owned());
+        assert_eq!(verified(&format!("{VERIFIES}{call}")), named, "{call}");
+        let group = format!("describe('view', () => {{\n{VERIFIES}{call}\n}});");
+        if !call.starts_with("await") {
+            assert_eq!(verified(&group), named, "{group}");
+        }
+    }
+    assert_eq!(
+        verified(&format!("{VERIFIES}function testView(): void {{}}")),
+        Test::Function("testView".to_owned())
+    );
+}
+
+#[shallguard_macros::verifies("REQ-TS-009")]
+#[test]
+fn a_test_that_does_not_run_is_not_evidence() {
+    for (code, reason) in [
+        ("test.skip('a', () => {});", "skipped test"),
+        ("it.todo('a');", "skipped test"),
+        ("xit('a', () => {});", "skipped test"),
+        ("test.skip.each([1])('a', () => {});", "skipped test"),
+        ("test('a', { skip: true }, () => {});", "skipped test"),
+        ("test('a', { skip: 'later' }, () => {});", "skipped test"),
+        ("test('a');", "without a function"),
+        ("test('a', { timeout: 5 });", "without a function"),
+        ("test(`a ${b}`, () => {});", "plain string"),
+        ("test(name, () => {});", "plain string"),
+        ("test('', () => {});", "plain string"),
+        ("describe('a', () => {});", "not a group"),
+        ("start('a', () => {});", "above a test call"),
+        ("const a = () => {};", "above a test call"),
+    ] {
+        rejects(&format!("{VERIFIES}{code}"), 1, reason);
+    }
+    let test = format!("{VERIFIES}test('a', () => {{}});");
+    for group in [
+        "describe.skip('b', () => {",
+        "xdescribe('b', () => {",
+        "test.describe.fixme('b', () => {",
+        "describe('b', { skip: true }, () => {",
+        "describe.skip('b', () => { describe('c', () => {",
+    ] {
+        let close = "});".repeat(group.matches('{').count() - group.matches('}').count());
+        rejects(&format!("{group}\n{test}\n{close}"), 2, "skipped group");
+    }
+    // The end of a skipped group ends its effect.
+    let after = format!("describe.skip('b', () => {{}});\n{test}");
+    assert_eq!(verified(&after), Test::Named("a".to_owned()));
 }

@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::DocSpec;
-use crate::scan::{VerificationAnchor, scan};
+use crate::scan::{VerificationAnchor, is_script, scan};
 
 /// Version of the exact verification-test index artifact.
 #[shallguard::enforces("REQ-CLI-005")]
@@ -210,6 +210,8 @@ pub fn generate(
     let candidates = anchors
         .verification
         .iter()
+        // Cargo does not list the tests of a script.
+        .filter(|anchor| !is_script(&anchor.file))
         .filter_map(|anchor| source_candidate(root, anchor, &metadata, options.packages))
         .collect::<Vec<_>>();
     let candidates = merge_candidates(candidates);

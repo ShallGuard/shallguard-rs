@@ -19,7 +19,7 @@ use crate::impact::{
     IMPACT_SCHEMA, Impact, ImpactArtifact, ImpactClass, git_file, named_function_excerpt,
     source_excerpt,
 };
-use crate::scan::{EnforcementScopeKind, SourceRange, scan};
+use crate::scan::{EnforcementScopeKind, SourceRange, is_script, scan};
 
 #[shallguard::enforces("REQ-CLI-005")]
 pub const CAPSULE_SCHEMA: &str = "shallguard.requirement-review-capsule/v2";
@@ -847,7 +847,7 @@ fn evidence_context(
             text.as_deref(),
             evidence.test_fn.as_deref(),
         ) {
-            (true, Some(text), Some(function)) => {
+            (true, Some(text), Some(function)) if !is_script(&evidence.file) => {
                 named_function_excerpt(text, &evidence.file, function)?.map(tuple_excerpt)
             }
             _ => None,
@@ -856,6 +856,8 @@ fn evidence_context(
             Some("evidence citation names no test function".to_string())
         } else if text.is_none() {
             Some("cited test file is unavailable".to_string())
+        } else if is_script(&evidence.file) {
+            Some("the source of a script test is not included".to_string())
         } else if head.is_none() && source_change_id.is_none() {
             Some("cited test function did not resolve in head source".to_string())
         } else {
@@ -1393,5 +1395,30 @@ mod tests {
                 digest: String::new(),
             },
         }
+    }
+
+    #[test]
+    fn a_cited_script_test_is_a_limitation_and_not_an_error() {
+        let root = tempfile::tempdir().expect("create fixture");
+        std::fs::create_dir(root.path().join("web")).expect("create fixture directory");
+        std::fs::write(
+            root.path().join("web/a.test.ts"),
+            "test('shows', () => {});",
+        )
+        .expect("write fixture");
+        let spec = DocSpec::new("docs/a.md", ".", BTreeMap::new());
+        let document = "- **REQ-UI-001** \u{2014} It SHALL show. *Enforced:* `web/a.ts` · \
+                        *Verified:* [test] `web/a.test.ts` (`shows`)";
+        let requirement = crate::docs::parse_text(document, &spec)
+            .requirements
+            .remove(0);
+        let mut limitations = Vec::new();
+        let tests = evidence_context(root.path(), &requirement, &[], &mut limitations)
+            .expect("a script is not Rust source");
+        assert_eq!(tests[0].test_function.as_deref(), Some("shows"));
+        assert_eq!(
+            limitations,
+            ["web/a.test.ts: the source of a script test is not included"]
+        );
     }
 }

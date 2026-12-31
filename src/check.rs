@@ -521,7 +521,7 @@ fn analyze(root: &Path, docs: &[DocSpec], config: &RepositoryConfig) -> Result<A
                             line: req.line,
                             message: format!(
                                 "{} - cited evidence {cited} does not resolve to \
-                                 a #[shallguard::verifies] anchor for this requirement",
+                                 a verification anchor for this requirement",
                                 req.id
                             ),
                         },
