@@ -15,14 +15,16 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: Install Rust 1.100 or later
+      run: rustup update stable --no-self-update
     - name: Format
       run: cargo fmt --all -- --check
     - name: Build
-      run: cargo build --workspace --all-targets --locked
+      run: cargo build --workspace --all-targets --all-features --locked
     - name: Clippy
-      run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
     - name: Test
-      run: cargo test --workspace --locked
+      run: cargo test --workspace --all-features --locked
     - name: Requirement assurance
       run: |
         cargo shallguard-dev fmt --check
@@ -30,10 +32,11 @@ jobs:
     - name: Documentation
       env:
         RUSTDOCFLAGS: -D warnings
-      run: cargo doc --workspace --no-deps --locked
+      run: cargo doc --workspace --all-features --no-deps --locked
     - name: Package readiness
       run: |
         cargo package --locked -p shallguard-macros
+        cargo package --locked --list -p shallguard-ts > /dev/null
         cargo package --locked --list -p shallguard > /dev/null
         cargo package --locked --list -p cargo-shallguard > /dev/null
 
@@ -42,7 +45,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Install Rust 1.89.0
-      run: rustup toolchain install 1.89.0 --profile minimal
+    - name: Install the minimum Rust versions
+      run: rustup toolchain install 1.89.0 1.100.0 --profile minimal
     - name: Check minimum supported Rust version
-      run: cargo +1.89.0 check --workspace --all-targets --locked
+      run: |
+        cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
+        cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked

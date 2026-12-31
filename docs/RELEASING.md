@@ -45,6 +45,9 @@ If `shallguard-macros` changed, publish it before `shallguard`. If only
 `cargo-shallguard` changed, and its current `shallguard` requirement is
 still valid, publish only `cargo-shallguard`.
 
+`shallguard-ts` has its own version. It depends only on
+`shallguard-macros`. Publish it when it changed.
+
 After all packages are available, verify a fresh installation from a
 directory outside this repository:
 

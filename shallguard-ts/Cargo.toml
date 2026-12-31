@@ -1,0 +1,33 @@
+[package]
+name = "shallguard-ts"
+version = "0.1.0"
+authors = ["Tomas Siegl <tomas.siegl@gmail.com>"]
+edition = "2024"
+rust-version = "1.100"
+publish = ["crates-io"]
+description = "TypeScript and JavaScript syntax walks and type checks for ShallGuard"
+license = "MIT"
+repository = "https://github.com/shallguard/shallguard-rs"
+documentation = "https://docs.rs/shallguard-ts"
+readme = "README.md"
+keywords = ["shallguard", "requirements", "typescript", "javascript", "syntax"]
+categories = ["development-tools"]
+include = ["src/**", "LICENSE", "README.md"]
+
+[features]
+# The type checker and the JavaScript output. A syntax walk does not need them.
+compile = ["dep:tsrs_execute"]
+
+[dependencies]
+shallguard-macros = { path = "../shallguard-macros", version = "0.1.0" }
+thiserror = "2.0"
+# These crates are the internal parts of one compiler and have no stable API.
+# Keep the exact version, and use them only in this package.
+tsrs_ast = "=7.1.1"
+tsrs_core = "=7.1.1"
+tsrs_execute = { version = "=7.1.1", optional = true }
+tsrs_parser = "=7.1.1"
+tsrs_scanner = "=7.1.1"
+
+[dev-dependencies]
+tempfile = "3.23.0"

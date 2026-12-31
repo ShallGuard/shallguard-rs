@@ -5,6 +5,11 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added the library `shallguard-ts`. It parses and walks TypeScript
+  and JavaScript files. With the feature `compile` it also checks the types
+  and writes JavaScript. It needs Rust 1.100 and no Node.js. The command
+  `cargo shallguard` does not read these languages yet.
+
 ## [0.1.2] - 2026-09-10
 
 - Added `cargo shallguard install-skill`. The executable embeds the AI agent

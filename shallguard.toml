@@ -10,6 +10,7 @@ source_root = "."
 
 [prefixes]
 cli = "cargo-shallguard"
+ts = "shallguard-ts"
 
 [areas.CLI]
 label = "Command Line"
@@ -23,6 +24,11 @@ hard_verification = true
 
 [areas.TRACE]
 label = "Traceability"
+hard_enforcement = true
+hard_verification = true
+
+[areas.TS]
+label = "TypeScript and JavaScript"
 hard_enforcement = true
 hard_verification = true
 

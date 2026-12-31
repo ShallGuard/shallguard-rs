@@ -670,6 +670,42 @@ or constant tests
   `feature/evidence-floor` · *Verified:* [pending] ⏳
 
 
+## TypeScript and JavaScript User Stories
+
+### US-TS-001: Read TypeScript and JavaScript without Node.js
+
+**Status:** Implemented as a library. The checker does not use it yet.
+
+**As a** developer of a ShallGuard tool  
+**I want** to walk the syntax of TypeScript and JavaScript files from Rust  
+**So that** the tool needs only the Rust toolchain
+
+**System Requirements:**
+
+- **REQ-TS-001** — The library `shallguard-ts` SHALL parse TypeScript
+  and JavaScript files, with and without JSX, and SHALL report the path, line
+  and column of a syntax error. *Enforced:* `ts:src/script.rs` (`parse`) ·
+  *Verified:* [test] `ts:tests/syntax.rs` (`parses_typescript_and_javascript`,
+  `reports_the_place_of_a_syntax_error`)
+
+- **REQ-TS-002** — A syntax walk SHALL visit nested nodes in source order and
+  SHALL give the line and column of a node without the comments before it.
+  *Enforced:* `ts:src/visit.rs` (`visit_children`), `ts:src/script.rs`
+  (`position`) · *Verified:* [test] `ts:tests/syntax.rs`
+  (`walks_nested_items_with_positions_after_comments`)
+
+- **REQ-TS-003** — The library SHALL list each comment that switches off type
+  errors and SHALL ignore the same text in a string. *Enforced:*
+  `ts:src/script.rs` (`suppressions`) · *Verified:* [test] `ts:tests/syntax.rs`
+  (`finds_comments_that_switch_off_type_errors`)
+
+- **REQ-TS-004** — With the feature `compile`, the library SHALL check the
+  types of a project without an external program. It SHALL write JavaScript
+  only for a project without errors. *Enforced:* `ts:src/compile.rs` (`check`,
+  `emit`) · *Verified:* [test] `ts:tests/compile.rs`
+  (`writes_javascript_for_correct_types`,
+  `rejects_incorrect_types_and_writes_nothing`)
+
 ## Baseline and Ratchet User Stories
 
 ### US-BASE-001: Prevent New Debt without Rewriting History

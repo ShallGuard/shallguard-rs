@@ -24,7 +24,7 @@ include = [
 ]
 
 [workspace]
-members = ["cargo-shallguard", "shallguard-macros"]
+members = ["cargo-shallguard", "shallguard-macros", "shallguard-ts"]
 default-members = ["cargo-shallguard"]
 resolver = "3"
 
