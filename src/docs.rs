@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use regex::Regex;
 
 use crate::evidence_mark::EvidenceMark;
+use crate::scan::is_script;
 
 use crate::DocSpec;
 
@@ -150,8 +151,10 @@ fn parse_chunk(
         }
     }
 
+    // The formatter can put a line break in these words.
+    let enforced_words = normalize_requirement_text(enforced_text);
     let not_implemented =
-        enforced_text.contains("not implemented") || enforced_text.contains("by design");
+        enforced_words.contains("not implemented") || enforced_words.contains("by design");
 
     // Evidence citations: file spans in the Verified segment, each
     // optionally followed by identifier spans naming test functions.
@@ -184,7 +187,7 @@ fn parse_chunk(
         area,
         title: statement_title(chunk),
         statement: normalize_requirement_text(statement_text),
-        enforced_text: normalize_requirement_text(enforced_text),
+        enforced_text: enforced_words,
         // The stored text uses the canonical keyword marks, so an emoji
         // alias in the source never changes the parsed meaning.
         verified_text: EvidenceMark::canonicalize(&normalize_requirement_text(verified_text)),
@@ -256,10 +259,11 @@ fn statement_title(chunk: &str) -> String {
 
 /// Resolves a backticked span to a workspace-relative code path, or
 /// `None` when the span is not a code-path reference. Accepted spans
-/// start with `src/` or `tests/` (optionally behind a crate prefix like
-/// `router:`), may carry a `:NNN` / `:NNN-MMM` line suffix after `.rs`,
-/// and either name a `.rs` file or a directory (`.../`).
-#[shallguard::enforces("REQ-PORT-004")]
+/// name a `.rs` file or a directory (`.../`) below `src/`, `tests/`, or a
+/// configured scan root, or a TypeScript or JavaScript file in any directory.
+/// They can start with a crate prefix like `router:` and carry a `:NNN` /
+/// `:NNN-MMM` line suffix.
+#[shallguard::enforces("REQ-PORT-004", "REQ-TS-007")]
 fn resolve_path_span(spec: &DocSpec, raw: &str) -> Option<PathBuf> {
     // A leading segment before `:` is a source-root prefix only when it maps
     // in this document's repository configuration. Otherwise the `:` may be
@@ -275,20 +279,32 @@ fn resolve_path_span(spec: &DocSpec, raw: &str) -> Option<PathBuf> {
         _ => (spec.source_root.as_str(), raw),
     };
     // Strip a line suffix such as `:88-289` after the file name.
-    let path = match rest.find(".rs:") {
-        Some(i) => &rest[..i + ".rs".len()],
-        None => rest,
+    let path = match rest.rsplit_once(':') {
+        Some((path, lines)) if lines.starts_with(|c: char| c.is_ascii_digit()) => path,
+        _ => rest,
     };
-    let looks_like_root = path.starts_with("src/") || path.starts_with("tests/");
-    let looks_like_code = path.ends_with(".rs") || path.ends_with('/');
-    if !looks_like_root || !looks_like_code || path.contains(char::is_whitespace) {
+    if path.contains(|c: char| c.is_whitespace() || matches!(c, ':' | '*')) {
         return None;
     }
-    Some(if source_root == "." {
+    let resolved = if source_root == "." {
         PathBuf::from(path)
     } else {
         PathBuf::from(source_root).join(path)
-    })
+    };
+    let in_scan_root = path.starts_with("src/")
+        || path.starts_with("tests/")
+        || spec
+            .extra_scan_roots
+            .iter()
+            .any(|root| resolved.starts_with(root));
+    // A script outside of the scan roots is an error of the document. Resolve
+    // it, so that the check reports the missing anchor.
+    let is_code = if path.contains('/') && is_script(&resolved) {
+        true
+    } else {
+        in_scan_root && (path.ends_with(".rs") || path.ends_with('/'))
+    };
+    is_code.then_some(resolved)
 }
 
 #[cfg(test)]
@@ -408,6 +424,36 @@ Prose citing `tests/basic.rs` and a symbol span `update_goal_weights`.
             resolve_path_span(&spec, "src/lib.rs"),
             Some(PathBuf::from("src/lib.rs"))
         );
+    }
+
+    #[shallguard::verifies("REQ-SPEC-001")]
+    #[test]
+    fn a_line_break_does_not_hide_a_requirement_without_implementation() {
+        let wrapped = SAMPLE.replace("not implemented", "not\n  implemented");
+        assert_ne!(wrapped, SAMPLE);
+        assert!(parse_text(&wrapped, &spec()).requirements[1].not_implemented);
+    }
+
+    #[shallguard::verifies("REQ-TS-007")]
+    #[test]
+    fn resolves_scripts_in_any_directory_and_rust_in_scan_roots() {
+        let app = |path: &str| Some(PathBuf::from("example-app").join(path));
+        let resolve = |spec: &DocSpec, path| resolve_path_span(spec, path);
+        for path in ["web/app.ts", "web/a/view.tsx", "tests/ui.mjs"] {
+            assert_eq!(resolve(&spec(), path), app(path));
+        }
+        assert_eq!(resolve(&spec(), "web/app.ts:3-9"), app("web/app.ts"));
+        for path in [
+            "web/*.ts",
+            "app.ts",
+            "https://example.com/a.js",
+            "build/a.rs",
+        ] {
+            assert_eq!(resolve(&spec(), path), None, "{path}");
+        }
+        let spec = spec().with_scan_roots(["example-app/build".to_owned()]);
+        assert_eq!(resolve(&spec, "build/a.rs"), app("build/a.rs"));
+        assert_eq!(resolve(&spec, "builder/a.rs"), None);
     }
 
     #[test]

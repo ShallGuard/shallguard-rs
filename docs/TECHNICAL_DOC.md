@@ -18,8 +18,9 @@ Each package has one role:
 - The library parses the requirement Markdown and the Rust syntax. It
   produces typed reports and versioned artifacts.
 - The TypeScript library parses and walks TypeScript and JavaScript files. It
-  can also check the types and write JavaScript. The other packages do not
-  use it, so they do not contain a TypeScript compiler.
+  finds the requirement anchors in these files. It can also check the types
+  and write JavaScript. The `shallguard` library uses it only with the
+  feature `typescript`. The executable always sets this feature.
 - The executable finds the Cargo workspace from which you run it. It turns
   the library results into terminal output and files.
 - The library exports the anchor macros under its public `shallguard::`
@@ -40,8 +41,7 @@ Run these commands to validate the repository:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
-cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
-cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked
+cargo +1.100.0 check --workspace --all-targets --all-features --locked
 cargo shallguard-dev fmt --check
 cargo shallguard-dev check
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps
@@ -76,5 +76,4 @@ version, and a content digest.
 ## Release status
 
 The packages use the MIT license. Their manifests permit publication only to
-crates.io. Rust 1.89 is the tested minimum supported Rust version.
-`shallguard-ts` needs Rust 1.100.
+crates.io. Rust 1.100 is the tested minimum supported Rust version.

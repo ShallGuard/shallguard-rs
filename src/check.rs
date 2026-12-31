@@ -11,7 +11,7 @@ use crate::baseline::{Baseline, BaselineEntry, GapKey, GapKind};
 use crate::config::RepositoryConfig;
 use crate::docs::{Requirement, parse_doc};
 use crate::evidence_mark::EvidenceMark;
-use crate::scan::{Anchors, scan};
+use crate::scan::{Anchors, is_script, scan};
 
 /// One finding, locatable in a file.
 #[derive(Debug, Clone)]
@@ -338,9 +338,16 @@ fn analyze(root: &Path, docs: &[DocSpec], config: &RepositoryConfig) -> Result<A
         });
     }
 
-    // Structurally invalid anchors are always worth surfacing.
+    // Structurally invalid anchors are always worth surfacing. The Rust
+    // compiler also rejects them. Nothing else checks an anchor in a script.
     for invalid in &anchors.invalid {
-        warnings.push(Finding {
+        shallguard::enforces_here!("REQ-TS-006");
+        let findings = if is_script(&invalid.file) {
+            &mut errors
+        } else {
+            &mut warnings
+        };
+        findings.push(Finding {
             file: invalid.file.display().to_string(),
             line: invalid.line,
             message: invalid.message.clone(),
@@ -407,6 +414,21 @@ fn analyze(root: &Path, docs: &[DocSpec], config: &RepositoryConfig) -> Result<A
             stat.review_only += 1;
         }
 
+        if !req.not_implemented
+            && req.enforced_paths.is_empty()
+            && !names_other_file(root, &req.enforced_text)
+        {
+            shallguard::enforces_here!("REQ-TRACE-020");
+            warnings.push(Finding {
+                file: req.doc.clone(),
+                line: req.line,
+                message: format!(
+                    "{} \"{}\" - the enforcement segment names no path that the check can \
+                     verify",
+                    req.id, req.title
+                ),
+            });
+        }
         if !req.not_implemented && !req.enforced_paths.is_empty() {
             stat.anchorable += 1;
             let files = enforcing_files.get(req.id.as_str());
@@ -423,8 +445,9 @@ fn analyze(root: &Path, docs: &[DocSpec], config: &RepositoryConfig) -> Result<A
                     file: req.doc.to_string(),
                     line: req.line,
                     message: format!(
-                        "{} \"{}\" - no enforcement anchor (#[shallguard::enforces] or \
-                         shallguard::enforces_here!) in documented file(s): {}",
+                        "{} \"{}\" - no enforcement anchor (#[shallguard::enforces], \
+                         shallguard::enforces_here!, or // shallguard:enforces in a \
+                         script) in documented file(s): {}",
                         req.id,
                         req.title,
                         missing.join(", ")
@@ -541,6 +564,15 @@ fn analyze(root: &Path, docs: &[DocSpec], config: &RepositoryConfig) -> Result<A
         gaps,
         stats,
         anchors,
+    })
+}
+
+/// Whether an enforcement segment names an existing file that cannot carry an
+/// anchor, for example a workflow file. A Rust file outside of the scan roots
+/// can carry one, and the check does not read it.
+fn names_other_file(root: &Path, enforced_text: &str) -> bool {
+    enforced_text.split('`').skip(1).step_by(2).any(|span| {
+        !span.ends_with(".rs") && Path::new(span).is_relative() && root.join(span).is_file()
     })
 }
 

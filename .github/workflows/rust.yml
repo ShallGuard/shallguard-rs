@@ -45,9 +45,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Install the minimum Rust versions
-      run: rustup toolchain install 1.89.0 1.100.0 --profile minimal
+    - name: Install Rust 1.100.0
+      run: rustup toolchain install 1.100.0 --profile minimal
     - name: Check minimum supported Rust version
-      run: |
-        cargo +1.89.0 check --workspace --exclude shallguard-ts --all-targets --locked
-        cargo +1.100.0 check -p shallguard-ts --all-targets --all-features --locked
+      run: cargo +1.100.0 check --workspace --all-targets --all-features --locked

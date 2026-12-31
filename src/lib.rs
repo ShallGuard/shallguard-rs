@@ -105,6 +105,8 @@ pub struct DocSpec {
     pub source_root: String,
     /// Optional path-span prefix to repository-relative source-root mappings.
     pub prefixes: BTreeMap<String, String>,
+    /// More repository-relative directories that can contain anchors.
+    pub extra_scan_roots: BTreeSet<String>,
 }
 
 impl DocSpec {
@@ -117,7 +119,15 @@ impl DocSpec {
             path: path.into(),
             source_root: source_root.into(),
             prefixes,
+            extra_scan_roots: BTreeSet::new(),
         }
+    }
+
+    /// Adds repository-relative directories to [`Self::scan_roots`].
+    #[must_use]
+    pub fn with_scan_roots(mut self, roots: impl IntoIterator<Item = String>) -> Self {
+        self.extra_scan_roots.extend(roots);
+        self
     }
 
     /// Source roots that can contain anchors referenced by this document.
@@ -127,7 +137,9 @@ impl DocSpec {
             .collect()
     }
 
-    /// Rust source directories beneath every configured source root.
+    /// The `src` and `tests` directories beneath every configured source root,
+    /// and the additional directories of the document.
+    #[shallguard::enforces("REQ-TS-008")]
     pub fn scan_roots(&self) -> BTreeSet<String> {
         self.source_roots()
             .into_iter()
@@ -138,6 +150,7 @@ impl DocSpec {
                     format!("{root}{}tests", if root.is_empty() { "" } else { "/" }),
                 ]
             })
+            .chain(self.extra_scan_roots.iter().cloned())
             .collect()
     }
 }

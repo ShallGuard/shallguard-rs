@@ -1,4 +1,7 @@
-//! Scanning of Rust sources for requirement anchors.
+//! Scanning of sources for requirement anchors.
+//!
+//! With the feature `typescript`, `scan_script` reads the anchors in TypeScript
+//! and JavaScript files. The rules below are for Rust.
 //!
 //! Every anchor is found syntactically via `syn` — comments are never
 //! anchors and never participate in checking. Three concepts are kept
@@ -25,6 +28,10 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use syn::spanned::Spanned as _;
 use syn::visit::Visit;
+
+#[cfg(feature = "typescript")]
+#[path = "scan_script.rs"]
+mod script;
 
 /// An `#[shallguard::enforces]` attribute or `shallguard::enforces_here!` invocation.
 pub struct EnforcementAnchor {
@@ -54,7 +61,8 @@ pub enum EnforcementScopeKind {
     StaticInitializer,
     /// Declaration-only syntax such as a field, variant, type, or trait.
     Structural,
-    /// An anchor inside opaque generated syntax with no recoverable block.
+    /// An anchor without coverage data: inside opaque generated syntax with no
+    /// recoverable block, or in a script that LLVM does not compile.
     Unmapped,
 }
 
@@ -125,10 +133,12 @@ pub fn scan(root: &Path, roots: &[&str]) -> Result<Anchors> {
 
     let mut files = Vec::new();
     for scan_root in roots {
-        collect_rs_files(&root.join(scan_root), &mut files)
+        collect_files(&root.join(scan_root), &is_source, &mut files)
             .with_context(|| format!("scanning {scan_root}"))?;
     }
     files.sort();
+    // A scan root can contain another scan root.
+    files.dedup();
 
     let mut anchors = Anchors {
         references: HashMap::new(),
@@ -144,6 +154,12 @@ pub fn scan(root: &Path, roots: &[&str]) -> Result<Anchors> {
             .strip_prefix(root)
             .expect("BUG: scanned file outside workspace root")
             .to_path_buf();
+
+        #[cfg(feature = "typescript")]
+        if is_script(&file) {
+            script::scan_script(&rel, &text, &mut anchors);
+            continue;
+        }
 
         let ast = syn::parse_file(&text).with_context(|| format!("parsing {}", file.display()))?;
         walk_items(&ast.items, &rel, &[], &id_re, &mut anchors);
@@ -593,7 +609,31 @@ fn attr_ids(attr: &syn::Attribute, id_re: &Regex) -> Option<(usize, Vec<String>)
     }
 }
 
+/// Whether the extension of `path` names a TypeScript or JavaScript file.
+pub fn is_script(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            matches!(
+                extension,
+                "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs"
+            )
+        })
+}
+
+fn is_rust(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "rs")
+}
+
+fn is_source(path: &Path) -> bool {
+    is_rust(path) || cfg!(feature = "typescript") && is_script(path)
+}
+
 pub fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    collect_files(dir, &is_rust, out)
+}
+
+fn collect_files(dir: &Path, wanted: &dyn Fn(&Path) -> bool, out: &mut Vec<PathBuf>) -> Result<()> {
     if !dir.exists() {
         return Ok(());
     }
@@ -601,11 +641,14 @@ pub fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
         let entry = entry?;
         let path = entry.path();
         if path.is_dir() {
-            if path.file_name().is_some_and(|n| n == "target") {
+            if path
+                .file_name()
+                .is_some_and(|n| n == "target" || n == "node_modules")
+            {
                 continue;
             }
-            collect_rs_files(&path, out)?;
-        } else if path.extension().is_some_and(|e| e == "rs") {
+            collect_files(&path, wanted, out)?;
+        } else if wanted(&path) {
             out.push(path);
         }
     }

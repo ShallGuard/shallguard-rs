@@ -1,10 +1,12 @@
 #![doc = include_str!("../README.md")]
 
+mod anchor;
 #[cfg(feature = "compile")]
 pub mod compile;
 mod script;
 mod visit;
 
+pub use anchor::{Anchor, InvalidAnchor};
 pub use script::{Position, Script, SyntaxError};
 pub use tsrs_ast::{Kind, is_assignment_operator, is_expression_node};
 pub use visit::{Visit, visit_children};

@@ -3,7 +3,7 @@ name = "shallguard"
 version = "0.1.2"
 authors = ["Tomas Siegl <tomas.siegl@gmail.com>"]
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.100"
 publish = ["crates-io"]
 description = "ShallGuard requirement traceability, executable coverage, and review tooling"
 license = "MIT"
@@ -32,9 +32,15 @@ resolver = "3"
 name = "shallguard"
 path = "src/lib.rs"
 
+[features]
+# Reads the anchors in TypeScript and JavaScript files. The anchor macros do
+# not need it.
+typescript = ["dep:shallguard-ts"]
+
 [dependencies]
 anyhow = "1.0"
 shallguard-macros = { path = "shallguard-macros", version = "0.1.0" }
+shallguard-ts = { path = "shallguard-ts", version = "0.1.0", optional = true }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 regex = "1.4.3"
