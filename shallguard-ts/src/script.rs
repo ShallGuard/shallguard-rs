@@ -1,5 +1,8 @@
 //! One parsed TypeScript or JavaScript file.
 
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex, PoisonError};
+
 use tsrs_ast::{SourceFile, SourceFileParseOptions};
 use tsrs_core::{P, ScriptKind};
 use tsrs_scanner::{get_ecma_line_and_utf16_character_of_position, skip_trivia};
@@ -15,7 +18,7 @@ pub struct Position {
 }
 
 /// The first syntax error of a file.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 #[error("{path}:{}:{}: {message}", position.line, position.column)]
 pub struct SyntaxError {
     pub path: String,
@@ -23,14 +26,32 @@ pub struct SyntaxError {
     pub message: String,
 }
 
+type Parsed = HashMap<(String, String), Result<Script, SyntaxError>>;
+
+/// The result for each path and text. A [`Node`] has no lifetime, so a tree
+/// must stay in memory. A program that reads the same file again gets the same
+/// tree.
+static PARSED: LazyLock<Mutex<Parsed>> = LazyLock::new(Mutex::default);
+
 /// A file without syntax errors.
 #[derive(Clone, Copy)]
 pub struct Script(P<SourceFile>);
 
 impl Script {
-    /// Parses `code`. The extension of `path` selects the language.
-    #[shallguard_macros::enforces("REQ-TS-001")]
+    /// Parses `code`. The extension of `path` selects the language. The same
+    /// path and code give the same tree again.
+    #[shallguard_macros::enforces("REQ-TS-012")]
     pub fn parse(path: &str, code: &str) -> Result<Self, SyntaxError> {
+        // The map stays complete if the parser panics.
+        let mut parsed = PARSED.lock().unwrap_or_else(PoisonError::into_inner);
+        parsed
+            .entry((path.to_owned(), code.to_owned()))
+            .or_insert_with(|| Self::parse_new(path, code))
+            .clone()
+    }
+
+    #[shallguard_macros::enforces("REQ-TS-001")]
+    fn parse_new(path: &str, code: &str) -> Result<Self, SyntaxError> {
         let kind = match path.rsplit_once('.').map(|(_, extension)| extension) {
             Some("js" | "mjs" | "cjs") => ScriptKind::JS,
             Some("jsx") => ScriptKind::JSX,
@@ -65,6 +86,12 @@ impl Script {
     pub fn position(&self, node: Node) -> Position {
         let start = node.pos().source_offset().unwrap_or(0);
         self.position_at(skip_trivia(self.0.text(), start))
+    }
+
+    /// The place directly after the last character of `node`.
+    #[shallguard_macros::enforces("REQ-TS-011")]
+    pub fn end_position(&self, node: Node) -> Position {
+        self.position_at(node.end().source_offset().unwrap_or(0))
     }
 
     /// The comments that switch off type errors: `@ts-ignore`,

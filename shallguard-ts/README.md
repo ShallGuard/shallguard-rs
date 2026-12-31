@@ -45,6 +45,7 @@ assert_eq!(functions.0, ["start"]);
 ## Limits
 
 - The library finds a test from its syntax. It does not start the test.
-- The compiler keeps each syntax tree in memory until the program ends. Use
-  the library in a program that runs once, or parse each file only once.
+- The library keeps each syntax tree in memory until the program ends. The same
+  path and text use one tree, so a program can read unchanged files again. Each
+  changed text adds a tree.
 - The package needs Rust 1.100.

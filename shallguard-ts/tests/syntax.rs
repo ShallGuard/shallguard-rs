@@ -91,3 +91,38 @@ fn finds_comments_that_switch_off_type_errors() {
     let clean = Script::parse("a.ts", "// @ts-check\nconst a = 1;").expect("BUG: invalid fixture");
     assert!(clean.suppressions().is_empty());
 }
+
+#[shallguard_macros::verifies("REQ-TS-011")]
+#[test]
+fn gives_the_end_of_a_node() {
+    let code = "function save(): void {\n  hash(\"é😀\");\n}  // after\nstart()";
+    let script = Script::parse("a.ts", code).expect("BUG: invalid fixture");
+    let mut ends = Vec::new();
+    script.root().for_each_child(&mut |node| {
+        ends.push(script.end_position(node));
+        false
+    });
+    let at = |line, column| Position { line, column };
+    assert_eq!(ends[..2], [at(3, 2), at(4, 8)]);
+}
+
+#[shallguard_macros::verifies("REQ-TS-012")]
+#[test]
+fn an_unchanged_file_keeps_one_tree() {
+    let tree = |path, code| {
+        let script = Script::parse(path, code).expect("BUG: invalid fixture");
+        std::ptr::from_ref(script.root().get())
+    };
+    let first = tree("same.ts", "const a = 1;");
+    assert_eq!(tree("same.ts", "const a = 1;"), first);
+    let other_thread = std::thread::spawn(move || {
+        let script = Script::parse("same.ts", "const a = 1;").expect("BUG: invalid fixture");
+        std::ptr::from_ref(script.root().get()).addr()
+    });
+    assert_eq!(other_thread.join().expect("BUG: panic"), first.addr());
+    assert_ne!(tree("same.ts", "const a = 2;"), first);
+    assert_ne!(tree("other.ts", "const a = 1;"), first);
+    for _ in 0..2 {
+        assert!(Script::parse("same.ts", "const = 1;").is_err());
+    }
+}

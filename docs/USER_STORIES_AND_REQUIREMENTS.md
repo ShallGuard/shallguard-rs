@@ -684,7 +684,7 @@ or constant tests
 
 - **REQ-TS-001** — The library `shallguard-ts` SHALL parse TypeScript
   and JavaScript files, with and without JSX, and SHALL report the path, line
-  and column of a syntax error. *Enforced:* `ts:src/script.rs` (`parse`) ·
+  and column of a syntax error. *Enforced:* `ts:src/script.rs` (`parse_new`) ·
   *Verified:* [test] `ts:tests/syntax.rs` (`parses_typescript_and_javascript`,
   `reports_the_place_of_a_syntax_error`)
 
@@ -705,6 +705,15 @@ or constant tests
   `emit`) · *Verified:* [test] `ts:tests/compile.rs`
   (`writes_javascript_for_correct_types`,
   `rejects_incorrect_types_and_writes_nothing`)
+
+- **REQ-TS-011** — The library SHALL give the line and column directly after
+  the last character of a node. *Enforced:* `ts:src/script.rs` (`end_position`) ·
+  *Verified:* [test] `ts:tests/syntax.rs` (`gives_the_end_of_a_node`)
+
+- **REQ-TS-012** — If a program parses the same path and text again, the library
+  SHALL return the same syntax tree and SHALL NOT keep a second tree in memory.
+  *Enforced:* `ts:src/script.rs` (`parse`) · *Verified:* [test]
+  `ts:tests/syntax.rs` (`an_unchanged_file_keeps_one_tree`)
 
 ### US-TS-002: Trace Requirements to TypeScript and JavaScript
 
