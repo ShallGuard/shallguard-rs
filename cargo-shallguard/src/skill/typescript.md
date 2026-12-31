@@ -1,0 +1,1 @@
+../../../docs/skill/typescript.md

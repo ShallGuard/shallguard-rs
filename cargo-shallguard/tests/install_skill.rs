@@ -5,7 +5,7 @@ use std::process::{Command, Output};
 use tempfile::{TempDir, tempdir};
 
 /// The files of the skill, in the order that the command writes them.
-const SKILL_FILES: [&str; 2] = ["SKILL.md", "rust.md"];
+const SKILL_FILES: [&str; 3] = ["SKILL.md", "rust.md", "typescript.md"];
 
 /// Runs the installed binary outside a repository with a fresh home
 /// directory. The binary is called directly, because a changed `HOME`
@@ -125,10 +125,11 @@ fn installed_check_reports_missing_current_and_outdated() {
     assert_eq!(
         String::from_utf8_lossy(&outdated.stdout),
         format!(
-            "outdated {}: installed 0.0.1, executable {}\ncurrent {}\n",
+            "outdated {}: installed 0.0.1, executable {}\ncurrent {}\ncurrent {}\n",
             skill.display(),
             env!("CARGO_PKG_VERSION"),
-            skill_dir.join("rust.md").display()
+            skill_dir.join("rust.md").display(),
+            skill_dir.join("typescript.md").display()
         )
     );
     assert_eq!(

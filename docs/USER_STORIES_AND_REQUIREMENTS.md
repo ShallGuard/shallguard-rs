@@ -383,7 +383,8 @@ language model provider.
 **System Requirements:**
 
 - **REQ-CLI-013** — The executable SHALL embed the agent skill, the generic
-  file `SKILL.md` and the Rust file `rust.md`, and each embedded file SHALL be
+  file `SKILL.md` and the language files `rust.md` and `typescript.md`, and each
+  embedded file SHALL be
   identical to the file of the same name in `docs/skill/` of the same
   release. The front matter of `SKILL.md` SHALL name the version of the
   `cargo-shallguard` package under `metadata.version` and the version of the

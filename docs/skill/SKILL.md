@@ -1,8 +1,8 @@
 ---
 name: shallguard
 metadata:
-  version: 0.1.2
-  spec: 0.1.0
+  version: 0.2.0
+  spec: 0.2.0
 description: Use when working in a repository that uses ShallGuard requirement traceability, in any language. Recognizable by a shallguard.toml at the repository root, enforcement or verification anchors in code, or a Markdown document with numbered REQ-<AREA>-<NNN> requirements. Triggers include adding, changing, or removing behavior in such a repository, editing a requirement document, responding to a "shallguard check" failure, anchoring a test, adopting ShallGuard in a new repository, or running requirement impact, coverage, or review analysis.
 ---
 
@@ -10,9 +10,9 @@ description: Use when working in a repository that uses ShallGuard requirement t
 
 This manual is for a coding agent that works in a repository that uses
 ShallGuard. It is the same for every language. The directory of this skill
-holds one file per language, for example `rust.md`. Read the file of the
-language of the code that you change. It gives the syntax of the anchors
-and the name of the command.
+holds one file per language: `rust.md` for Rust, and `typescript.md` for
+TypeScript and JavaScript. Read the file of the language of the code that
+you change. It gives the syntax of the anchors and the name of the command.
 
 ShallGuard checks the link between three things: numbered requirements in
 Markdown documents, the code that makes each requirement true, and the

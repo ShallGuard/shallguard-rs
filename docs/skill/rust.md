@@ -23,7 +23,9 @@ The command finds the repository with `cargo metadata`. It supports a
 single package and a virtual Cargo workspace. In a virtual workspace, set
 `source_root` of each document to the directory of the package that owns
 the document. ShallGuard scans `src/` and `tests/` below every source root
-and every prefix.
+and every prefix, and the directories in the field `scan_roots` of each
+document. For TypeScript or JavaScript in the repository, read
+`typescript.md`.
 
 Add the `shallguard` crate as a dependency only to the crates that carry
 anchors. The crate exports the anchor macros. You do not need a direct

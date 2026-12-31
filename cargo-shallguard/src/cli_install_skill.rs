@@ -16,9 +16,10 @@ use anyhow::{Context, Result, bail};
 /// specification. Cargo packages a link as a plain file, so the executable
 /// ships the skill of its own release.
 #[shallguard::enforces("REQ-CLI-013")]
-pub(super) const SKILL_FILES: [(&str, &str); 2] = [
+pub(super) const SKILL_FILES: [(&str, &str); 3] = [
     ("SKILL.md", include_str!("skill/SKILL.md")),
     ("rust.md", include_str!("skill/rust.md")),
+    ("typescript.md", include_str!("skill/typescript.md")),
 ];
 
 /// The version of the executable, which the skill front matter repeats.

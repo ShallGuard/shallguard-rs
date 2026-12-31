@@ -121,7 +121,7 @@ failure.
 Install the published Cargo subcommand:
 
 ```bash
-cargo install cargo-shallguard --version 0.1.2 --locked
+cargo install cargo-shallguard --version 0.2.0 --locked
 ```
 
 Or install from a local copy of this repository:
@@ -161,7 +161,7 @@ crate:
 
 ```toml
 [dependencies]
-shallguard = "0.1.2"
+shallguard = "0.2.0"
 ```
 
 **2. Create the file `shallguard.toml`** at the root of the repository. Copy
@@ -374,7 +374,7 @@ This is an example for GitHub Actions:
 ```yaml
 - name: Requirement assurance
   run: |
-    cargo install cargo-shallguard --version 0.1.2 --locked
+    cargo install cargo-shallguard --version 0.2.0 --locked
     cargo shallguard fmt --check
     cargo shallguard check
 ```
@@ -439,7 +439,7 @@ most likely to satisfy the check in the wrong way:
 - They reword requirements to match the code.
 - They remove assertions until a test cannot fail.
 
-The skill has two files in [`docs/skill/`](docs/skill/):
+The skill has three files in [`docs/skill/`](docs/skill/):
 
 - [`SKILL.md`](docs/skill/SKILL.md) is the same for every language. It
   describes the requirements-first workflow, the rules for anchor
@@ -447,8 +447,10 @@ The skill has two files in [`docs/skill/`](docs/skill/):
   a table that maps each failure to the correct response.
 - [`rust.md`](docs/skill/rust.md) gives the Rust command, the anchor
   syntax, and the rules that exist only in Rust.
+- [`typescript.md`](docs/skill/typescript.md) gives the same for TypeScript
+  and JavaScript.
 
-Both files are a copy of the shared skill in the
+The files are a copy of the shared skill in the
 [specification repository](https://github.com/shallguard/spec/tree/master/skills/shallguard).
 Change the skill there, not here.
 
@@ -458,7 +460,7 @@ The executable embeds the skill. Install it with one command:
 cargo shallguard install-skill
 ```
 
-The command finds the agents on your machine. It writes the two files for
+The command finds the agents on your machine. It writes the files for
 **Claude Code** into `~/.claude/skills/shallguard/` when the directory
 `~/.claude` exists. It writes them for **Codex** into
 `~/.agents/skills/shallguard/` when the directory `~/.codex` exists. The
@@ -476,7 +478,7 @@ cargo shallguard install-skill --agent claude
 # below the root of the Cargo workspace.
 cargo shallguard install-skill --project
 
-# Any other agent. The command writes the two files into <directory>.
+# Any other agent. The command writes the files into <directory>.
 cargo shallguard install-skill --dir <directory>
 
 # Report only. The command prints current, outdated, or missing for each
